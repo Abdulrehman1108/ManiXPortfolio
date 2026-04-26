@@ -2,6 +2,7 @@
 
 import { useEffect } from 'react'
 import Link from 'next/link'
+import emailjs from '@emailjs/browser'
 
 export default function Home() {
   useEffect(() => {
@@ -122,9 +123,15 @@ export default function Home() {
     const revealEls = document.querySelectorAll<HTMLElement>('.reveal, .reveal-left')
     const revealObserver = new IntersectionObserver(entries => {
       entries.forEach(entry => {
-        if (entry.isIntersecting) entry.target.classList.add('visible')
+        if (entry.isIntersecting) {
+          entry.target.classList.add('visible')
+          revealObserver.unobserve(entry.target)
+        }
       })
-    }, { threshold: 0.12 })
+    }, {
+      threshold: 0.05,                     // fires as soon as 5% is visible
+      rootMargin: '0px 0px 80px 0px'      // pre-fires 80px BEFORE element enters viewport
+    })
 
     revealEls.forEach(el => revealObserver.observe(el))
 
@@ -220,21 +227,62 @@ export default function Home() {
       })
     }
 
-    // ─── Contact Form ─────────────────────────────
+    // ─── Contact Form (EmailJS) ────────────────────
     const form = document.getElementById('contactForm') as HTMLFormElement | null
     const successMsg = document.getElementById('contactSuccess')
 
+    // ── EmailJS credentials ──────────────────────────────────────────────────
+    // Replace these three values with your own from https://www.emailjs.com
+    const EMAILJS_SERVICE_ID  = 'service_y4p2kkf'
+    const EMAILJS_TEMPLATE_ID = 'template_ix2mcfu'
+    const EMAILJS_PUBLIC_KEY  = 'mCdxYzSRVnLbT17KB'
+    // ────────────────────────────────────────────────────────────────────────
+
     if (form) {
-      form.addEventListener('submit', e => {
+      form.addEventListener('submit', async e => {
         e.preventDefault()
         const btn = document.getElementById('submitContactBtn') as HTMLButtonElement
-        btn.disabled = true
         const btnTextEl = btn.querySelector<HTMLElement>('.btn-text')
+
+        // Gather field values
+        const name    = (document.getElementById('inputName')    as HTMLInputElement).value.trim()
+        const email   = (document.getElementById('inputEmail')   as HTMLInputElement).value.trim()
+        const project = (document.getElementById('inputProject') as HTMLSelectElement).value
+        const message = (document.getElementById('inputMessage') as HTMLTextAreaElement).value.trim()
+
+        if (!name || !email || !project || !message) {
+          if (btnTextEl) btnTextEl.textContent = 'Fill all fields ✕'
+          setTimeout(() => { if (btnTextEl) btnTextEl.textContent = 'Send Message' }, 2000)
+          return
+        }
+
+        btn.disabled = true
         if (btnTextEl) btnTextEl.textContent = 'Sending…'
-        setTimeout(() => {
-          form.style.display = 'none'
-          if (successMsg) successMsg.classList.add('visible')
-        }, 1200)
+
+        try {
+          emailjs.init({ publicKey: EMAILJS_PUBLIC_KEY })
+
+          const result = await emailjs.send(
+            EMAILJS_SERVICE_ID,
+            EMAILJS_TEMPLATE_ID,
+            { from_name: name, from_email: email, project_type: project, message }
+          )
+          console.log('EmailJS success:', result.status, result.text)
+
+          // Re-query DOM after await to avoid stale React Strict Mode refs
+          const liveForm = document.getElementById('contactForm') as HTMLFormElement | null
+          const liveSuccess = document.getElementById('contactSuccess')
+          if (liveForm) liveForm.style.display = 'none'
+          if (liveSuccess) liveSuccess.classList.add('visible')
+
+        } catch (err: unknown) {
+          const ejsErr = err as { status?: number; text?: string }
+          const errMsg = ejsErr?.text ?? (err instanceof Error ? err.message : JSON.stringify(err))
+          console.error(`EmailJS failed [${ejsErr?.status ?? 'unknown'}]: ${errMsg}`)
+          btn.disabled = false
+          if (btnTextEl) btnTextEl.textContent = 'Failed — try again'
+          setTimeout(() => { if (btnTextEl) btnTextEl.textContent = 'Send Message' }, 3000)
+        }
       })
     }
 
@@ -322,7 +370,9 @@ export default function Home() {
 
     // ─── Stagger reveal for grid items ───────────
     document.querySelectorAll<HTMLElement>('.stack-grid .stack-card, .projects-grid .project-card, .pricing-grid .pricing-card').forEach((el, i) => {
-      el.style.setProperty('--delay', `${i * 0.08}s`)
+      // Cap delay at 0.2s so the last card never waits too long
+      const delay = Math.min(i * 0.04, 0.2)
+      el.style.setProperty('--delay', `${delay}s`)
       el.classList.add('reveal')
       revealObserver.observe(el)
     })
@@ -480,31 +530,9 @@ export default function Home() {
 
             <div className="about-image-wrap reveal">
               <div className="about-image-card">
-                <div className="about-img-placeholder" dangerouslySetInnerHTML={{ __html: `
-                  <svg viewBox="0 0 400 450" fill="none" xmlns="http://www.w3.org/2000/svg">
-                    <rect width="400" height="450" rx="24" fill="url(#aboutGrad)" />
-                    <circle cx="200" cy="160" r="85" fill="url(#skinGrad)" opacity="0.9" />
-                    <ellipse cx="200" cy="420" rx="140" ry="90" fill="url(#clothGrad)" />
-                    <circle cx="200" cy="152" r="68" fill="url(#faceGrad)" />
-                    <defs>
-                      <linearGradient id="aboutGrad" x1="0" y1="0" x2="400" y2="450" gradientUnits="userSpaceOnUse">
-                        <stop stop-color="#6b84f3" />
-                        <stop offset="1" stop-color="#3a52d4" />
-                      </linearGradient>
-                      <radialGradient id="skinGrad">
-                        <stop offset="0%" stop-color="#f5e6d3" />
-                        <stop offset="100%" stop-color="#d4b896" />
-                      </radialGradient>
-                      <radialGradient id="faceGrad" cx="45%" cy="40%">
-                        <stop offset="0%" stop-color="#f0dcc8" />
-                        <stop offset="100%" stop-color="#c9a07a" />
-                      </radialGradient>
-                      <linearGradient id="clothGrad" x1="60" y1="330" x2="340" y2="450">
-                        <stop stop-color="#1a1a2e" />
-                        <stop offset="1" stop-color="#16213e" />
-                      </linearGradient>
-                    </defs>
-                  </svg>
+                <div className="about-img-placeholder" dangerouslySetInnerHTML={{
+                  __html: `
+                  <img src="../assets/More.png" alt="Me" />
                 ` }} />
                 <div className="about-card-badge">Open to opportunities 🚀</div>
               </div>

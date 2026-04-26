@@ -119,7 +119,7 @@ body.cursor-click .cursor {
   left: 50%;
   transform: translateX(-50%);
   z-index: 1000;
-  animation: navSlideIn 0.8s var(--transition) 0.3s both;
+  animation: navSlideIn 0.3s var(--transition) 0.3s both;
 }
 
 @keyframes navSlideIn {
